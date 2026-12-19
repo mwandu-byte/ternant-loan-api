@@ -127,7 +127,7 @@ class PenaltyService
                     'loan_id' => $loan->id,
                     'repayment_schedule_id' => $schedule->id,
                     'penalty_rule_id' => $rule->id,
-                    'amount' => $this->calculateAmount($rule),
+                    'amount' => $this->calculateAmount($rule, $schedule),
                     'period_start_date' => $periodStart,
                     'applied_date' => Carbon::today()->toDateString(),
                     'status' => 'applied',
@@ -162,15 +162,38 @@ class PenaltyService
     }
 
     /**
-     * penalty_type is currently constrained to 'fixed' by
-     * Store/UpdatePenaltyRuleRequest; kept as an explicit match() so a
-     * future 'percentage' type is a one-line addition here only.
+     * Fixed rules charge penalty_value as-is. Percentage rules charge
+     * penalty_value% of the base the business chose on the rule, capped at
+     * max_penalty_amount when one is set. bcmath throughout, rounded half
+     * up to 2 decimals, so money never goes through floats.
      */
-    private function calculateAmount(PenaltyRule $rule): string
+    public function calculateAmount(PenaltyRule $rule, RepaymentSchedule $schedule): string
     {
-        return match ($rule->penalty_type) {
+        $amount = match ($rule->penalty_type) {
+            'percentage' => $this->round(bcdiv(bcmul((string) $rule->penalty_value, $this->baseAmount($rule, $schedule), 6), '100', 6)),
             default => bcadd((string) $rule->penalty_value, '0', 2),
         };
+
+        if ($rule->max_penalty_amount !== null && bccomp($amount, (string) $rule->max_penalty_amount, 2) > 0) {
+            return bcadd((string) $rule->max_penalty_amount, '0', 2);
+        }
+
+        return $amount;
+    }
+
+    private function baseAmount(PenaltyRule $rule, RepaymentSchedule $schedule): string
+    {
+        return match ($rule->penalty_base) {
+            'installment_outstanding' => (string) $schedule->outstanding_amount,
+            'principal' => (string) $schedule->loan->principal_amount,
+            'loan_outstanding' => (string) RepaymentSchedule::where('loan_id', $schedule->loan_id)->sum('outstanding_amount'),
+            default => (string) $schedule->total_amount,
+        };
+    }
+
+    private function round(string $value): string
+    {
+        return bcadd($value, bccomp($value, '0', 6) >= 0 ? '0.005' : '-0.005', 2);
     }
 
     private function isDuplicatePeriodError(QueryException $e): bool

@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Billing\BillingRegistrar;
 use App\Models\Business;
 use App\Models\User;
 use App\Services\LoanConfiguration\LoanConfigurationProvisioner;
@@ -43,7 +44,7 @@ class BusinessRegistrationService
         $ownerPhone = $this->normalizePhone($ownerData['phone'], 'owner.phone');
 
         try {
-            return DB::transaction(function () use ($businessData, $ownerData, $businessPhone, $ownerPhone) {
+            $result = DB::transaction(function () use ($businessData, $ownerData, $businessPhone, $ownerPhone) {
                 $business = Business::create([
                     'name' => $businessData['name'],
                     'registration_number' => $businessData['registration_number'] ?? null,
@@ -75,6 +76,11 @@ class BusinessRegistrationService
                     'business' => $business->refresh(),
                 ];
             });
+
+            // After the commit, so a slow or failing hub never undoes a sign-up.
+            app(BillingRegistrar::class)->registerQuietly($result['business']);
+
+            return $result;
         } catch (QueryException $e) {
             // Validation already rejects duplicates; this only catches a
             // concurrent registration that slipped in between.

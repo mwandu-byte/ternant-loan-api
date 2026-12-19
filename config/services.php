@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    // Kilakona SMS gateway. A business's own approved sender ID replaces sender_id per message.
+    'sms' => [
+        'api_url' => env('SMS_BASE_URL'),
+        'api_key' => env('SMS_API_KEY'),
+        'api_secret' => env('SMS_API_SECRET'),
+        'sender_id' => env('SMS_SENDER_ID', 'SLoan'),
+        'admin_emails' => array_values(array_filter(array_map('trim', explode(',', (string) env('SMS_ADMIN_EMAILS', ''))))),
+    ],
+
 ];

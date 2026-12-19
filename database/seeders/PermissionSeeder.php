@@ -60,6 +60,8 @@ class PermissionSeeder extends Seeder
 
             'business-settings.update',
 
+            'sms.send',
+
             'application-fees.view',
             'application-fees.create',
 
