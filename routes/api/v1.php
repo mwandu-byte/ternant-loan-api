@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\SmsAdminController;
 use App\Http\Controllers\Api\V1\ApplicationFeeController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\Billing\BillingWebhookController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CashFlowReportController;
 use App\Http\Controllers\Api\V1\CollateralController;
@@ -28,7 +30,10 @@ use App\Http\Controllers\Api\V1\RepaymentFrequencyController;
 use App\Http\Controllers\Api\V1\RepaymentScheduleController;
 use App\Http\Controllers\Api\V1\RepaymentTermController;
 use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\SmsController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\UserController;
+use App\Http\Middleware\EnsureBusinessSubscribed;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -46,7 +51,16 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::middleware('auth:api')->group(function () {
+// Billing hub webhooks (signed by the hub, no user).
+Route::post('billing/webhook', BillingWebhookController::class)->middleware('throttle:60,1');
+
+// The subscription stays reachable while a business is locked, so it can pay.
+Route::middleware('auth:api')->prefix('subscription')->group(function () {
+    Route::get('/', [SubscriptionController::class, 'show']);
+    Route::post('checkout', [SubscriptionController::class, 'checkout'])->middleware('permission:business-settings.update');
+});
+
+Route::middleware(['auth:api', EnsureBusinessSubscribed::class])->group(function () {
     Route::get('business', [BusinessController::class, 'current']);
     Route::put('business', [BusinessController::class, 'updateCurrent'])->middleware('permission:business-settings.update');
 
@@ -200,6 +214,26 @@ Route::middleware('auth:api')->group(function () {
         Route::get('{permission}', [PermissionController::class, 'show'])->middleware('permission:permissions.view');
         Route::put('{permission}', [PermissionController::class, 'update'])->middleware(['platform', 'permission:permissions.update']);
         Route::delete('{permission}', [PermissionController::class, 'destroy'])->middleware(['platform', 'permission:permissions.delete']);
+    });
+
+    Route::prefix('sms')->middleware('permission:sms.send')->group(function () {
+        Route::get('/', [SmsController::class, 'index']);
+        Route::post('sender-ids', [SmsController::class, 'requestSenderId']);
+        Route::post('topups', [SmsController::class, 'requestTopup']);
+        Route::post('recipients', [SmsController::class, 'recipients']);
+        Route::post('send', [SmsController::class, 'send'])->middleware('throttle:30,1');
+    });
+    Route::post('loans/{loan}/remind', [SmsController::class, 'remind'])->middleware(['permission:sms.send', 'throttle:30,1']);
+
+    // CareSmart's SMS administration (platform users only).
+    Route::prefix('admin/sms')->middleware('platform')->group(function () {
+        Route::get('/', [SmsAdminController::class, 'index']);
+        Route::post('sender-ids/{senderId}/review', [SmsAdminController::class, 'reviewSenderId']);
+        Route::post('topups/{topup}/review', [SmsAdminController::class, 'reviewTopup']);
+        Route::post('packages', [SmsAdminController::class, 'storePackage']);
+        Route::put('packages/{package}', [SmsAdminController::class, 'updatePackage']);
+        Route::delete('packages/{package}', [SmsAdminController::class, 'destroyPackage']);
+        Route::post('businesses/{business}/credits', [SmsAdminController::class, 'adjustCredits']);
     });
 
     Route::prefix('penalties')->group(function () {

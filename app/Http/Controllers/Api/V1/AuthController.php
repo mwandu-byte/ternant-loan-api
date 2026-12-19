@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Billing\BillingStatus;
 use App\Http\Requests\Api\V1\Auth\RegisterBusinessRequest;
 use App\Http\Requests\Api\V1\ChangePasswordRequest;
 use App\Http\Requests\Api\V1\DeleteAccountRequest;
@@ -11,6 +12,7 @@ use App\Http\Requests\Api\V1\RefreshTokenRequest;
 use App\Http\Requests\Api\V1\ResetPasswordRequest;
 use App\Http\Resources\Api\V1\BusinessResource;
 use App\Http\Responses\ApiResponse;
+use App\Models\Business;
 use App\Models\User;
 use App\Services\Auth\AccountDeletionService;
 use App\Services\Auth\AuthService;
@@ -308,6 +310,10 @@ class AuthController extends Controller
         return ApiResponse::success([
             'user' => $this->userPayload($user),
             'permissions' => $user->getAllPermissions()->pluck('name'),
+            // Null when billing is off, for platform users, or when nothing is known yet.
+            'subscription' => $user->business_id !== null && ($business = Business::find($user->business_id))
+                ? app(BillingStatus::class)->summary($business)
+                : null,
         ], 'User retrieved successfully');
     }
 

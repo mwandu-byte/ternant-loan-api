@@ -33,7 +33,7 @@ use Illuminate\Http\JsonResponse;
 #[Group('Loan Configuration')]
 class PenaltyRuleController extends Controller
 {
-    private const PENALTY_RULE_SCHEMA = 'array{id: int, minimum_amount: string, maximum_amount: string|null, penalty_type: string, penalty_value: string, application_frequency: string, status: string, created_at: string, updated_at: string}';
+    private const PENALTY_RULE_SCHEMA = 'array{id: int, minimum_amount: string, maximum_amount: string|null, penalty_type: string, penalty_value: string, penalty_base: string|null, max_penalty_amount: string|null, application_frequency: string, status: string, created_at: string, updated_at: string}';
 
     private const UNAUTHENTICATED_SCHEMA = 'array{success: false, message: string}';
 

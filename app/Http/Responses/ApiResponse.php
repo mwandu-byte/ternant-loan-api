@@ -10,7 +10,7 @@ final class ApiResponse
     {
         return response()->json([
             'success' => true,
-            'message' => $message,
+            'message' => __($message),
             'data' => $data,
         ], $status);
     }
@@ -19,7 +19,7 @@ final class ApiResponse
     {
         $payload = [
             'success' => false,
-            'message' => $message,
+            'message' => __($message),
         ];
 
         if ($errors !== null) {
@@ -29,9 +29,19 @@ final class ApiResponse
         return response()->json($payload, $status);
     }
 
+    /**
+     * Messages are passed through the JSON translations (lang/sw.json), so
+     * the plain English messages thrown with ValidationException::withMessages()
+     * are returned in the request's language too.
+     */
     public static function validationError(array $errors, string $message = 'The given data was invalid.'): JsonResponse
     {
-        return self::error($message, 422, $errors);
+        $translated = array_map(
+            fn ($messages) => array_map(fn ($text) => is_string($text) ? __($text) : $text, (array) $messages),
+            $errors,
+        );
+
+        return self::error($message, 422, $translated);
     }
 
     public static function unauthorized(string $message = 'Unauthenticated'): JsonResponse
