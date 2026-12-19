@@ -15,11 +15,24 @@ use Illuminate\Database\Eloquent\Model;
     'maximum_amount',
     'penalty_type',
     'penalty_value',
+    'penalty_base',
+    'max_penalty_amount',
     'application_frequency',
     'status',
 ])]
 class PenaltyRule extends Model
 {
+    public const TYPES = ['fixed', 'percentage'];
+
+    /**
+     * What a percentage rule is taken from:
+     *  installment_amount      the overdue installment's full amount
+     *  installment_outstanding what is still unpaid on that installment
+     *  principal               the loan's original principal
+     *  loan_outstanding        everything still unpaid on the loan
+     */
+    public const BASES = ['installment_amount', 'installment_outstanding', 'principal', 'loan_outstanding'];
+
     /** @use HasFactory<PenaltyRuleFactory> */
     use BusinessConfiguration, HasFactory;
 
@@ -32,6 +45,7 @@ class PenaltyRule extends Model
             'minimum_amount' => 'decimal:2',
             'maximum_amount' => 'decimal:2',
             'penalty_value' => 'decimal:2',
+            'max_penalty_amount' => 'decimal:2',
         ];
     }
 

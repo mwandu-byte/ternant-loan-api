@@ -29,6 +29,7 @@ use App\Exceptions\User\SelfDeletionNotAllowedException;
 use App\Exceptions\User\SelfRoleModificationException;
 use App\Exceptions\User\UserHasRelatedRecordsException;
 use App\Http\Middleware\EnsurePlatformUser;
+use App\Http\Middleware\SetLocale;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -62,6 +63,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'platform' => EnsurePlatformUser::class,
         ]);
+
+        $middleware->api(prepend: [SetLocale::class]);
 
         // This is a JSON-only API — there is no "login" web route to redirect
         // guests to, so unauthenticated requests must never attempt one.

@@ -32,6 +32,7 @@ class Business extends Model
         return [
             'requires_application_fee' => 'boolean',
             'requires_guarantor' => 'boolean',
+            'sms_credits' => 'integer',
         ];
     }
 
@@ -47,6 +48,17 @@ class Business extends Model
     public function isActive(): bool
     {
         return $this->status === 'active';
+    }
+
+    public function smsSenderIds(): HasMany
+    {
+        return $this->hasMany(SmsSenderId::class);
+    }
+
+    /** The sender name this business's SMS go out under, once approved. */
+    public function approvedSenderId(): ?string
+    {
+        return $this->smsSenderIds()->where('status', 'approved')->latest('reviewed_at')->value('sender_id');
     }
 
     public function users(): HasMany

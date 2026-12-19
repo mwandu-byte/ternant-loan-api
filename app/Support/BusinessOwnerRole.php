@@ -34,5 +34,6 @@ final class BusinessOwnerRole
         'roles.view',
         'permissions.view',
         'business-settings.update',
+        'sms.send',
     ];
 }

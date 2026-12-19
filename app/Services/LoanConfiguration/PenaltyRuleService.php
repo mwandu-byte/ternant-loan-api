@@ -21,6 +21,7 @@ class PenaltyRuleService
     {
         $data['status'] ??= 'active';
         $data['penalty_type'] ??= 'fixed';
+        $data = $this->normalizeType($data, $data['penalty_type']);
 
         $this->assertNoActiveOverlap(
             (float) $data['minimum_amount'],
@@ -44,7 +45,7 @@ class PenaltyRuleService
 
         $this->assertNoActiveOverlap($minimumAmount, $maximumAmount, $status === 'active', $penaltyRule->id);
 
-        $penaltyRule->update($data);
+        $penaltyRule->update($this->normalizeType($data, $data['penalty_type'] ?? $penaltyRule->penalty_type));
 
         return $penaltyRule;
     }
@@ -74,6 +75,22 @@ class PenaltyRuleService
                 $query->whereNull('maximum_amount')->orWhere('maximum_amount', '>=', $principal);
             })
             ->first();
+    }
+
+    /**
+     * A fixed rule has no base: switching a rule to fixed clears it, so a
+     * stale base never shows up next to a fixed amount.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeType(array $data, string $type): array
+    {
+        if ($type === 'fixed') {
+            $data['penalty_base'] = null;
+        }
+
+        return $data;
     }
 
     private function assertNoActiveOverlap(float $minimumAmount, ?float $maximumAmount, bool $isActive, ?int $ignoreId = null): void
